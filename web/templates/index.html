@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153d32">
+  <title>Handspell | ASL practice</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="shell header-inner">
+    <a class="wordmark" href="#chart"><span class="brand-mark" aria-hidden="true">H</span>Handspell</a>
+    <nav class="navigation" aria-label="Practice modes">
+      <a href="#chart" data-view="chart">Alphabet chart</a>
+      <a href="#practice" data-view="practice">Guided practice</a>
+      <a href="#challenge" data-view="challenge">Challenge</a>
+    </nav>
+  </div>
+</header>
+<main class="shell">
+  <section id="chart-view" aria-labelledby="chart-title">
+    <div class="hero">
+      <div class="hero-content">
+        <p class="kicker">American Sign Language</p>
+        <h1 id="chart-title">Learn to fingerspell.</h1>
+        <p class="hero-copy">Explore the ASL alphabet, then try a letter on camera.</p>
+        <a class="button button-accent" href="#practice">Start guided practice <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <span class="hero-letter">B</span>
+        <img src="{{ url_for('static', filename='signs/B.png') }}" alt="">
+      </div>
+    </div>
+    <div class="section-heading">
+      <div><h2>Alphabet chart</h2><p>Pick a letter to see its handshape.</p></div>
+      <span class="chart-count">26 letters</span>
+    </div>
+    <div class="alphabet-grid" id="alphabet-grid" aria-label="ASL alphabet"></div>
+    <dialog id="letter-dialog" aria-labelledby="letter-title">
+      <button class="dialog-close" id="close-letter" aria-label="Close letter details">×</button>
+      <p class="kicker">ASL handshape</p>
+      <h2 id="letter-title"></h2>
+      <img id="letter-art" class="letter-art" alt="">
+      <p id="letter-detail"></p>
+      <button id="practice-letter" class="button button-dark">Practice this letter <span aria-hidden="true">↗</span></button>
+    </dialog>
+  </section>
+
+  <section id="training-view" aria-labelledby="mode-title" hidden>
+    <div class="section-heading training-heading">
+      <div><h1 id="mode-title"></h1><p id="mode-description"></p></div>
+      <a href="#chart" class="quiet-link">Back to chart</a>
+    </div>
+    <div class="training-grid">
+      <div class="camera-card">
+        <div class="camera-header"><h2>Webcam</h2><span id="camera-label">Camera off</span></div>
+        <div id="camera-stage" class="camera-stage">
+          <video id="video" autoplay muted playsinline aria-label="Live webcam preview"></video>
+          <div id="camera-overlay" class="camera-overlay" hidden>
+            <img id="guide-image" class="guide-image" alt="" hidden>
+            <div id="detection-box" class="detection-box" hidden><span id="detection-label"></span></div>
+          </div>
+          <div id="camera-placeholder" class="camera-placeholder">
+            <span class="focus-icon" aria-hidden="true"></span>
+            <p>Ready to practice?</p>
+            <span>Turn on your camera to get predictions.</span>
+          </div>
+        </div>
+        <div class="camera-controls">
+          <button id="camera-toggle" class="button button-dark" type="button">Start camera</button>
+          <label class="option"><input id="guide-toggle" type="checkbox" checked> Show outline</label>
+          <label class="option"><input id="mirror-toggle" type="checkbox" checked> Mirror preview</label>
+        </div>
+        <p id="camera-error" class="error" role="alert" hidden></p>
+      </div>
+      <aside class="practice-card" aria-labelledby="target-heading">
+        <div id="practice-options" class="select-row">
+          <label for="letter-select">Jump to a letter</label><select id="letter-select"></select>
+        </div>
+        <div id="challenge-options" class="select-row" hidden>
+          <label for="round-set">Letter set</label>
+          <select id="round-set"><option value="starter">Starter (B and L)</option><option value="all">All static letters</option></select>
+        </div>
+        <div class="target-heading">
+          <div><p class="kicker" id="target-heading">Target letter</p><div id="target-letter"></div></div>
+          <div id="scoreboard" hidden><p id="round-label"></p><strong id="score"></strong></div>
+        </div>
+        <div id="reference-card" class="reference-card">
+          <img id="target-image" alt=""><p id="reference-placeholder" hidden>Reveal the handshape with a hint.</p>
+        </div>
+        <label class="progress-label" for="hold-progress">Hold the sign steady</label>
+        <progress id="hold-progress" max="1" value="0"></progress>
+        <p class="feedback" id="feedback" role="status" aria-atomic="true">Start your camera when you’re ready.</p>
+        <div class="round-controls">
+          <button id="hint" class="button button-secondary" hidden>Show hint</button>
+          <button id="skip" class="button button-secondary">Next letter</button>
+          <button id="restart" class="button button-dark" hidden>Play again</button>
+        </div>
+      </aside>
+    </div>
+    <p id="guide-disclaimer" class="guide-disclaimer">The outline is a visual reference. Feedback is based on the detected letter.</p>
+  </section>
+</main>
+<footer class="shell site-footer">
+  <span>Handspell · IndomieSatu</span>
+  <a href="https://commons.wikimedia.org/wiki/File:Asl_alphabet_gallaudet.svg" target="_blank" rel="noopener noreferrer">Handshape illustrations</a>
+</footer>
+</body>
+</html>

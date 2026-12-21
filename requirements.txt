@@ -1,3 +1,5 @@
 opencv-python==5.1.0.95
 PyYAML==6.0.4
 ultralytics==8.4.228
+Flask>=3.1,<4
+Pillow>=10

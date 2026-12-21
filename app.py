@@ -1,53 +1,98 @@
+"""Run the ASL practice website on a local machine."""
+
+from io import BytesIO
 from pathlib import Path
+from threading import Lock
 
-import cv2
-from ultralytics import YOLO
+from flask import Flask, jsonify, render_template, request
+from PIL import Image
+from PIL.JpegImagePlugin import JpegImageFile
+
+ROOT = Path(__file__).resolve().parent
+MODEL_PATH = ROOT / "models" / "best.pt"
+CONFIDENCE = 0.50
+MAX_FRAME_BYTES = 350_000
+MAX_FRAME_SIDE = 640
 
 
-def main():
-    project_folder = Path(__file__).resolve().parent
-    model_path = project_folder / "models/best.pt"
-    if not model_path.is_file():
-        raise SystemExit(f"Model file missing: {model_path}")
+class SignDetector:
+    """Load the desktop app's checkpoint once and serialize CPU inference."""
 
-    model = YOLO(str(model_path))
-    camera = cv2.VideoCapture(0)
-    window_title = "ASL Webcam Detector"
+    def __init__(self, checkpoint):
+        self.checkpoint = checkpoint
+        self.model = None
+        self.lock = Lock()
 
-    try:
-        if not camera.isOpened():
-            raise SystemExit("Could not open the webcam. Close other camera apps and try again.")
+    def __call__(self, image):
+        if not self.checkpoint.is_file():
+            raise FileNotFoundError(self.checkpoint)
 
-        while True:
-            success, frame = camera.read()
-            if not success:
-                raise SystemExit("Could not read an image from the webcam.")
+        import numpy as np
+        from ultralytics import YOLO
 
-            result = model.predict(
-                frame, imgsz=320, conf=0.5, device="cpu", verbose=False
+        frame = np.ascontiguousarray(np.asarray(image.convert("RGB"))[:, :, ::-1])
+        with self.lock:
+            if self.model is None:
+                self.model = YOLO(str(self.checkpoint))
+            result = self.model.predict(
+                frame, imgsz=320, conf=CONFIDENCE, device="cpu", verbose=False
             )[0]
-            display = result.plot()
+            boxes = result.boxes
+            if boxes is None or len(boxes) == 0:
+                return None
+            index = int(boxes.conf.argmax().item())
+            letter = str(result.names[int(boxes.cls[index].item())]).upper()
+            return {
+                "letter": letter,
+                "confidence": float(boxes.conf[index].item()),
+                "box": [max(0.0, min(1.0, value)) for value in boxes.xyxyn[index].tolist()],
+            }
 
-            status = "Press Q to quit"
-            if len(result.boxes) == 0:
-                status = "Show a sign clearly in frame | Press Q to quit"
 
-            cv2.rectangle(display, (0, 0), (display.shape[1], 36), (25, 25, 25), -1)
-            cv2.putText(
-                display, status, (10, 24),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1,
-                cv2.LINE_AA,
-            )
-            cv2.imshow(window_title, display)
+def create_app(detector=None):
+    app = Flask(
+        __name__,
+        template_folder=str(ROOT / "web" / "templates"),
+        static_folder=str(ROOT / "web" / "static"),
+    )
+    app.config["MAX_CONTENT_LENGTH"] = MAX_FRAME_BYTES
+    detector = detector if detector is not None else SignDetector(MODEL_PATH)
 
-            if cv2.waitKey(1) & 0xFF in (ord("q"), ord("Q")):
-                break
-            if cv2.getWindowProperty(window_title, cv2.WND_PROP_VISIBLE) < 1:
-                break
-    finally:
-        camera.release()
-        cv2.destroyAllWindows()
+    @app.get("/")
+    def home():
+        return render_template("index.html")
+
+    @app.errorhandler(413)
+    def frame_too_large(_error):
+        return jsonify(error="The frame is too large."), 413
+
+    @app.post("/api/predict")
+    def predict():
+        if request.mimetype != "image/jpeg":
+            return jsonify(error="Send a JPEG camera frame."), 415
+        try:
+            with JpegImageFile(BytesIO(request.get_data(cache=False))) as incoming:
+                if max(incoming.size) > MAX_FRAME_SIDE:
+                    return jsonify(error="The frame dimensions are too large."), 413
+                image = incoming.copy()
+        except Image.DecompressionBombError:
+            return jsonify(error="The frame dimensions are too large."), 413
+        except (OSError, SyntaxError, ValueError):
+            return jsonify(error="The camera frame could not be read."), 400
+        try:
+            prediction = detector(image)
+        except FileNotFoundError:
+            return jsonify(error="Place the trained checkpoint at models/best.pt."), 503
+        except Exception:
+            app.logger.exception("ASL inference failed")
+            return jsonify(error="The detector could not process the frame. Check the server terminal."), 503
+
+        response = jsonify(prediction=prediction)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    return app
 
 
 if __name__ == "__main__":
-    main()
+    create_app().run(host="127.0.0.1", port=8000)
